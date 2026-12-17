@@ -22,7 +22,7 @@ Reboot, then check it:
 sudo sh corsair-k65-plus-fix.sh status
 ```
 
-You should see `Setting: active` and all three endpoints (`0x81`, `0x82`, `0x83`) as `polling`.
+`Setting: active` means the running kernel exposes the always-poll quirk for this receiver. When xHCI debugfs is available, the script also shows a snapshot of queued transfers for endpoints `0x81`, `0x82`, and `0x83`.
 
 ## Uninstall
 
@@ -31,6 +31,8 @@ sudo sh corsair-k65-plus-fix.sh uninstall
 ```
 
 Then reboot.
+
+Install and uninstall use `flock` to serialize configuration changes. If a rebuild fails, correct the reported rebuild error and rerun the same command before rebooting. The script records the pending rebuild so it can finish even if the configuration file or line was already removed.
 
 ## What it changes
 
@@ -42,10 +44,12 @@ The script checks how your kernel handles the USB keyboard driver (`usbhid`) and
 | Fedora | Built in | Kernel option, added with `grubby` |
 | Fedora Silverblue, Kinoite | Built in | Kernel option, added with `rpm-ostree kargs` |
 | Arch with GRUB | Built in | One marked line in `/etc/default/grub` |
-| Omarchy (Arch with Limine) | Built in | One marked line in `/etc/default/limine` |
+| Omarchy (Arch with Limine) | Built in | One marked line in `/etc/default/limine` when an explicit default command line already exists |
 | NixOS, systemd-boot, anything else | Built in | Nothing changed. The script prints the option to add yourself |
 
-If you already have other `usbhid` quirks set, the script stops without changing anything, because a second list would override the first.
+If the script finds another `usbhid` quirks list in the applicable modprobe configuration or boot options, install stops. Add the Corsair quirk to that existing list so the kernel keeps the other devices' quirks.
+
+The script recognizes the original one-line modprobe file and the exact marked lines written by earlier versions. If you have customized these entries, review them before removing the Corsair quirk by hand.
 
 ### Manual setup
 
@@ -63,4 +67,4 @@ usbhid.quirks=0x1b1c:0x2b07:0x0400
 
 ## If it still freezes
 
-Run `status` before resetting or replugging the receiver, and include the output if you report it. If any endpoint says `NOT polling`, the setting isn't active.
+Run `status` before resetting or replugging the receiver, and include the output if you report it. An endpoint showing `no transfer observed` had equal queue positions when sampled. The `Setting` line reports the loaded quirk separately.
