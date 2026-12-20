@@ -41,6 +41,13 @@ have() { command -v "$1" >/dev/null 2>&1; }
 run() { printf '+ %s\n' "$*"; "$@"; }
 need_root() { [ "$(id -u)" = 0 ] || die "run this with sudo or as root."; }
 
+# True if file $2 holds exactly the text $1 and a final newline. Minimal systems
+# may lack cmp, so compare in the shell.
+file_is() {
+    [ -f "$2" ] || return 1
+    [ "$(cat "$2"; echo x)" = "$(printf '%s\n' "$1"; echo x)" ]
+}
+
 # Print "module", "builtin", or "unknown".
 usbhid_kind() {
     if [ -e /sys/module/usbhid/initstate ]; then
@@ -244,7 +251,7 @@ finish_rebuild() {
 modprobe_state() {
     if [ -L "$MODPROBE_FILE" ]; then
         echo foreign
-    elif [ -f "$MODPROBE_FILE" ] && printf '%s\n' "$MODPROBE_LINE" | cmp -s - "$MODPROBE_FILE"; then
+    elif file_is "$MODPROBE_LINE" "$MODPROBE_FILE"; then
         echo managed
     elif [ -e "$MODPROBE_FILE" ]; then
         echo foreign
@@ -392,7 +399,7 @@ count_arg() {
 dropin_state() {
     if [ -L "$LIMINE_DROPIN" ]; then
         echo foreign
-    elif [ -f "$LIMINE_DROPIN" ] && printf '%s\n' "$DROPIN_TEXT" | cmp -s - "$LIMINE_DROPIN"; then
+    elif file_is "$DROPIN_TEXT" "$LIMINE_DROPIN"; then
         echo managed
     elif [ -e "$LIMINE_DROPIN" ]; then
         echo foreign
@@ -760,6 +767,9 @@ saved_state() {
 # Say in one line whether the fix is on now and whether it will stay on.
 fix_summary() {
     case $active:$saved in
+        unloaded:yes) echo "installed (usbhid is not loaded right now; it applies when it loads)"; return ;;
+        unloaded:no) echo "not installed (usbhid is not loaded right now)"; return ;;
+        unloaded:*) echo "unknown (usbhid is not loaded right now)"; return ;;
         unknown:*) echo "unknown (usbhid settings could not be read)"; return ;;
         yes:yes) echo "on (stays on after restarts)"; return ;;
         yes:no) echo "on for now, but a restart turns it off (run install to keep it)"; return ;;
@@ -784,7 +794,8 @@ status() {
     kind=$(usbhid_kind)
     echo "usbhid:   $kind"
     if ! quirks=$(cat /sys/module/usbhid/parameters/quirks 2>/dev/null); then
-        active=unknown
+        # A loadable usbhid is only in memory while a USB keyboard or mouse needs it.
+        if [ "$kind" = module ] && [ ! -d /sys/module/usbhid ]; then active=unloaded; else active=unknown; fi
     elif printf '%s\n' "$quirks" | active_quirk; then
         active=yes
         rc=0
@@ -816,6 +827,10 @@ status() {
     [ -n "$found" ] || echo "Receiver: not plugged in"
     return "$rc"
 }
+
+for tool in awk cat chmod cp grep id ln mkdir mktemp mv readlink rm sed sort tail tr uname; do
+    have "$tool" || die "$tool is required but was not found."
+done
 
 case ${1:-} in
     install) install_fix ;;
