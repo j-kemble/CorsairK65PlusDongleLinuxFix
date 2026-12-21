@@ -2,7 +2,7 @@
 
 > **Experimental.** Tested on one machine (Zorin OS 18.2, kernel 7.0), where it passed an overnight idle test with the keyboard switched off and on. Only use it if your keyboard shows the symptom below.
 >
-> The install, reboot and uninstall steps were also run in virtual machines on Debian 13, Ubuntu 24.04, openSUSE Tumbleweed, Arch (GRUB) and Fedora CoreOS (`rpm-ostree`), with a real receiver passed through to each. Fedora Workstation (`grubby`) and the other systems in the table below have not been tested.
+> The `on`, reboot and `off` steps were also run in virtual machines on Debian 13, Ubuntu 24.04, openSUSE Tumbleweed, Arch (GRUB) and Fedora CoreOS (`rpm-ostree`), with a real receiver passed through to each, and on a physical Fedora Workstation (GNOME) laptop (`grubby`). The other systems in the table below have not been tested.
 
 > **Ran an earlier version on Omarchy or another Limine system? Do not reboot yet.** Earlier versions wrote a line that stops the system from booting. Update this repository and run `sudo ./k65 on` (or `off`), which removes it. If the system already fails to boot, see [Rescuing a system that does not boot](#rescuing-a-system-that-does-not-boot).
 
