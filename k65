@@ -1,9 +1,9 @@
 #!/bin/sh
 # Keep the Corsair K65 Plus Wireless receiver (1b1c:2b07) fully polled on Linux.
 #
-#   sudo sh corsair-k65-plus-fix.sh install      apply the setting, then reboot
-#   sudo sh corsair-k65-plus-fix.sh status       check it (read-only)
-#   sudo sh corsair-k65-plus-fix.sh uninstall    remove it, then reboot
+#   sudo ./k65 on        apply the setting, then reboot
+#   sudo ./k65 status    check it (read-only)
+#   sudo ./k65 off       remove it, then reboot
 #
 # The setting is usbhid's HID_QUIRK_ALWAYS_POLL (0x0400) for this one USB ID.
 # Where usbhid is a module it goes in /etc/modprobe.d. Where usbhid is built into
@@ -219,7 +219,7 @@ lock_changes() {
     need_root
     have flock || die "flock is required to serialize configuration changes."
     exec 9>"$LOCK_FILE"
-    flock -n 9 || die "another install or uninstall is already running."
+    flock -n 9 || die "another k65 on or off is already running."
 }
 
 begin_rebuild() {
@@ -559,7 +559,7 @@ limine_install() {
         die "the setting was not installed. The boot configuration was rebuilt without it."
     fi
     die "DO NOT REBOOT. The boot configuration could not be rebuilt and checked.
-Fix the errors above, then run uninstall with this script until it succeeds."
+Fix the errors above, then run sudo ./k65 off until it succeeds."
 }
 
 limine_uninstall() {
@@ -576,7 +576,7 @@ limine_uninstall() {
     fi
     { limine_rebuild && limine_verify; } ||
         die "DO NOT REBOOT. The boot configuration could not be rebuilt and checked.
-Fix the errors above, then run uninstall again."
+Fix the errors above, then run sudo ./k65 off again."
     rm "$PENDING_FILE" || die "could not clear the rebuild record."
     rebuilt=limine
 }
@@ -586,7 +586,7 @@ Fix the errors above, then run uninstall again."
 limine_status() {
     if grep -qsxF -- "$BROKEN_LINE" "$LIMINE_FILE"; then
         warning="Next boot: DANGER, DO NOT REBOOT. $LIMINE_FILE has a line from an earlier version.
-           Run install or uninstall with this script to remove it."
+           Run sudo ./k65 on or sudo ./k65 off to remove it."
         return 1
     fi
     [ "$(id -u)" = 0 ] || return 0
@@ -652,7 +652,7 @@ install_fix() {
             *) manual_help Add ;;
         esac
     fi
-    printf 'Done. Reboot, then run status with this script.\n'
+    printf 'Done. Reboot, then run: sudo ./k65 status\n'
 }
 
 uninstall_fix() {
@@ -681,7 +681,7 @@ uninstall_fix() {
                 case $method in
                     rpm-ostree) run rpm-ostree kargs --delete-if-present="$ARG" ;;
                     grubby) run grubby --update-kernel=ALL --remove-args="$ARG" ;;
-                esac || die "could not remove the boot option with $method. Retry uninstall."
+                esac || die "could not remove the boot option with $method. Retry sudo ./k65 off."
                 rebuilt=1
             fi ;;
     esac
@@ -772,7 +772,7 @@ fix_summary() {
         unloaded:*) echo "unknown (usbhid is not loaded right now)"; return ;;
         unknown:*) echo "unknown (usbhid settings could not be read)"; return ;;
         yes:yes) echo "on (stays on after restarts)"; return ;;
-        yes:no) echo "on for now, but a restart turns it off (run install to keep it)"; return ;;
+        yes:no) echo "on for now, but a restart turns it off (run sudo ./k65 on to keep it)"; return ;;
         yes:unknown) text=on ;;
         no:yes)
             if [ -z "$warning" ] && [ ! -f "$PENDING_FILE" ]; then
@@ -781,7 +781,7 @@ fix_summary() {
                 echo "installed, but not on yet"
             fi
             return ;;
-        no:no) echo "off (run install, then restart)"; return ;;
+        no:no) echo "off (run sudo ./k65 on, then restart)"; return ;;
         *) text=off ;;
     esac
     [ "$(id -u)" = 0 ] || text="$text (run with sudo for details)"
@@ -810,7 +810,7 @@ status() {
     fi
     echo "Fix:      $(fix_summary)"
     if [ -f "$PENDING_FILE" ]; then
-        echo "Rebuild:  pending (retry install or uninstall before rebooting)"
+        echo "Rebuild:  pending (run on or off again before rebooting)"
         rc=1
     fi
     [ -z "$warning" ] || printf '%s\n' "$warning"
@@ -833,8 +833,8 @@ for tool in awk cat chmod cp grep id ln mkdir mktemp mv readlink rm sed sort tai
 done
 
 case ${1:-} in
-    install) install_fix ;;
-    uninstall) uninstall_fix ;;
+    on) install_fix ;;
+    off) uninstall_fix ;;
     status) status ;;
-    *) echo "Usage: sudo sh $0 install|status|uninstall" >&2; exit 64 ;;
+    *) echo "Usage: sudo ./k65 on|off|status" >&2; exit 64 ;;
 esac
